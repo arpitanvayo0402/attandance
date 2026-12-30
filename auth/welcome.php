@@ -8,7 +8,7 @@ if(empty($_SESSION['show_welcome'])) redirect($target); // opened directly / ref
 unset($_SESSION['show_welcome']);
 $first=strtok($me['name'],' ');
 ?><!doctype html>
-<html lang="en">
+<html lang="en" data-theme="<?= current_theme() ?>" data-bs-theme="<?= current_theme() ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -17,6 +17,7 @@ $first=strtok($me['name'],' ');
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 <link href="<?= asset('css/app.css') ?>" rel="stylesheet">
+<?= theme_head() ?>
 </head>
 <body class="welcome-page">
   <span class="wl-orb o1"></span><span class="wl-orb o2"></span><span class="wl-orb o3"></span>

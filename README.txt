@@ -61,3 +61,16 @@ PROFILE PHOTOS (added)
   rotate, flip, and tune brightness/contrast/saturation. Uses Cropper.js 1.6.2 (MIT) from cdn.jsdelivr.net.
   The browser sends an 800x800 JPEG; the server still validates and re-encodes it exactly as before.
   If the library can't load, the plain upload still works (the server centre-crops).
+
+THEME (added)
+- Two website themes: LIGHT (default, assets/css/theme-light.css) and DARK (assets/css/theme-dark.css).
+  Every rule is scoped to html[data-theme="light|dark"]; both files load on every page via theme_head().
+- Users switch with the sun/moon toggle (top bar, and top-right on the sign-in page). The choice is saved
+  per browser in the anvayo_theme cookie, so the server renders the right theme with no flash.
+- The themes change colours/surfaces only; app.css holds the layout.
+
+EDIT PROFILE (added)
+- Existing installs: import database/migrations/003_profile_details.sql once (adds users.phone and users.job_title).
+- My Profile → "Edit profile": users change their own name, email, phone and job title.
+  Changing the email (the sign-in) requires the current password and an email nobody else uses.
+  Role and status can only be changed by a Super Admin.

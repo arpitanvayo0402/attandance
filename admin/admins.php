@@ -87,12 +87,13 @@ require __DIR__.'/../includes/header.php';?>
   <div class="col-lg-8">
     <div class="panel">
       <div class="panel-head"><h2 class="panel-title"><i class="bi bi-shield-lock"></i> Super Admins</h2></div>
+      <?= list_tools('Search admins…',[['all','All'],['active','Active'],['inactive','Inactive']]) ?>
       <div class="table-responsive">
         <table class="table">
           <thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Added</th><th class="text-end">Action</th></tr></thead>
           <tbody>
           <?php foreach($rows as $r): $isMe=(int)$r['id']===$meId; ?>
-            <tr>
+            <tr data-status="<?=e($r['status'])?>">
               <td><div class="cell-user"><?=avatar($r['name'],'',$r['avatar_path'])?><div><strong><?=e($r['name'])?></strong><?php if($isMe):?><small class="text-primary fw-bold">You</small><?php endif;?></div></div></td>
               <td class="muted"><?=e($r['email'])?></td>
               <td><?=status_badge($r['status'])?></td>

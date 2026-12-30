@@ -23,6 +23,7 @@ require __DIR__.'/includes/header.php';?>
   <div class="col-lg-4 col-xxl-3">
     <div class="panel sticky-panel">
       <div class="panel-head"><h2 class="panel-title"><i class="bi bi-<?= $editTask?'pencil-square':'plus-square' ?>"></i> <?= $editTask?'Edit task':'Create task' ?></h2></div>
+      <?php if($editTask):?><div class="edit-banner" data-edit-banner><i class="bi bi-pencil-square"></i><div><small>You are editing</small><strong><?=e($editTask['title'])?></strong></div><a href="/anvayo/tasks.php" class="btn btn-sm btn-light">Cancel</a></div><?php endif;?>
       <form method="post">
         <input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="<?= $editTask?'edit':'create' ?>">
         <?php if($editTask):?><input type="hidden" name="task_id" value="<?=$editTask['id']?>"><?php endif;?>
@@ -46,12 +47,13 @@ require __DIR__.'/includes/header.php';?>
   <div class="col-lg-8 col-xxl-9">
     <div class="panel">
       <div class="panel-head"><h2 class="panel-title"><i class="bi bi-list-check"></i> Tasks</h2><span class="muted small"><?=count($rows)?> total</span></div>
+      <?= list_tools('Search tasks, people…',[['all','All'],['pending','Pending'],['in_progress','In progress'],['completed','Completed'],['overdue','Overdue']]) ?>
       <div class="table-responsive">
         <table class="table tasks-table">
           <thead><tr><th>Task</th><th>Due</th><th>Priority</th><th>Status</th><th class="text-end">Action</th></tr></thead>
           <tbody>
           <?php foreach($rows as $r): $overdue=$r['due_date'] && $r['status']!=='completed' && $r['due_date']<date('Y-m-d'); $mine=(int)$r['created_by']===(int)$me['id']; ?>
-            <tr>
+            <tr data-status="<?=e($r['status'])?>" data-flags="<?= $overdue?'overdue':'' ?>">
               <td>
                 <strong><?=e($r['title'])?></strong>
                 <?php if($r['description']):?><div class="small muted text-clamp"><?=e($r['description'])?></div><?php endif;?>
@@ -72,7 +74,7 @@ require __DIR__.'/includes/header.php';?>
               <?php if($admin || $mine || (int)$r['assigned_to']===(int)$me['id']):?>
                 <div class="d-inline-flex gap-1">
                   <a class="btn btn-sm btn-outline-primary btn-icon" href="/anvayo/tasks.php?edit=<?=$r['id']?>" title="Edit"><i class="bi bi-pencil"></i></a>
-                  <form method="post" onsubmit="return confirm('Delete this task?')">
+                  <form method="post" data-confirm="&ldquo;<?=e($r['title'])?>&rdquo; will be permanently deleted for everyone." data-confirm-title="Delete this task?" data-confirm-ok="Delete task" data-confirm-tone="danger">
                     <input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="delete"><input type="hidden" name="task_id" value="<?=$r['id']?>">
                     <button class="btn btn-sm btn-outline-danger btn-icon" title="Delete"><i class="bi bi-trash"></i></button>
                   </form>

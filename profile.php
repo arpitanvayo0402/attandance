@@ -13,6 +13,41 @@ const PW_VERIFY_SECONDS = 300;  // after step 1 succeeds, step 2 must be complet
  *   action=reset_verify     → forgets the verification (sent when the pop-up is opened again)
  * Requests sent by the pop-up's JavaScript get JSON back; plain form posts (no JS) redirect back to this page.
  */
+/* ---------- Edit profile: name, email, phone, job title (each user edits only their own) ---------- */
+if($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['action']??'')==='update_profile'){
+ verify_csrf();
+ $name=trim((string)($_POST['name']??''));$email=trim((string)($_POST['email']??''));
+ $phone=trim((string)($_POST['phone']??''));$job=trim((string)($_POST['job_title']??''));$pw=(string)($_POST['current_password']??'');
+ $q=$pdo->prepare("SELECT email,password_hash FROM users WHERE id=?");$q->execute([$meId]);$cur=$q->fetch();
+ $emailChanged=strcasecmp($email,(string)$cur['email'])!==0;
+ $err=null;
+ if(mb_strlen($name)<2||mb_strlen($name)>120)                $err='Please enter your full name (2–120 characters).';
+ elseif(!filter_var($email,FILTER_VALIDATE_EMAIL))           $err='Please enter a valid email address.';
+ elseif($emailChanged && email_owner($email,$meId))           $err=email_in_use_message();
+ elseif($phone!=='' && (!preg_match('/^[0-9+\-\s().]{7,25}$/',$phone) || preg_match_all('/\d/',$phone)<7)) $err='Please enter a valid phone number (at least 7 digits).';
+ elseif(mb_strlen($job)>80)                                   $err='Job title can be at most 80 characters.';
+ elseif($emailChanged){
+  // Your email is your sign-in, so changing it needs your current password (same lockout as Change Password).
+  $fails=$_SESSION['pw_fails']??['count'=>0,'until'=>0];
+  if($fails['until']>time())                                  $err='Too many incorrect attempts. Please wait '.ceil(($fails['until']-time())/60).' minute(s) and try again.';
+  elseif($pw==='')                                            $err='Enter your current password to change your email address.';
+  elseif(!password_verify($pw,$cur['password_hash'])){
+   $fails['count']++;
+   if($fails['count']>=PW_MAX_FAILS){$fails=['count'=>0,'until'=>time()+PW_LOCK_SECONDS];$err='Current password is incorrect. Too many attempts — please wait 5 minutes.';}
+   else $err='Current password is incorrect. '.(PW_MAX_FAILS-$fails['count']).' attempt(s) left.';
+   $_SESSION['pw_fails']=$fails;
+  } else unset($_SESSION['pw_fails']);
+ }
+ if(!$err){
+  try{
+   $pdo->prepare("UPDATE users SET name=?,email=?,phone=?,job_title=? WHERE id=?")->execute([$name,$email,$phone!==''?$phone:null,$job!==''?$job:null,$meId]);
+   flash('Your profile has been updated.'.($emailChanged?' Use '.$email.' the next time you sign in.':''));
+  }catch(PDOException $e){ $err=is_duplicate_error($e)?email_in_use_message():'Your profile could not be saved. Please try again.'; }
+ }
+ if($err){ $_SESSION['profile_error']=$err; keep_old(['name','email','phone','job_title']); }
+ redirect('/anvayo/profile.php');
+}
+
 /* ---------- Profile photo: upload / remove (each user can only change their own) ---------- */
 if($_SERVER['REQUEST_METHOD']==='POST' && in_array($_POST['action']??'',['upload_photo','remove_photo'],true)){
  verify_csrf();
@@ -88,7 +123,8 @@ if($_SERVER['REQUEST_METHOD']==='POST' && in_array($_POST['action']??'',['verify
  $respond(true,'Your password has been changed successfully.',['step'=>3]);
 }
 
-$q=$pdo->prepare("SELECT name,email,avatar_path,role,status,created_at,updated_at FROM users WHERE id=?");$q->execute([$meId]);$acc=$q->fetch();
+$q=$pdo->prepare("SELECT name,email,phone,job_title,avatar_path,role,status,created_at,updated_at FROM users WHERE id=?");$q->execute([$meId]);$acc=$q->fetch();
+$profileError=$_SESSION['profile_error']??null;unset($_SESSION['profile_error']);
 $photoError=$_SESSION['photo_error']??null;unset($_SESSION['photo_error']);
 $hasPhoto=(bool)$acc['avatar_path'];
 // Quick figures for the profile card
@@ -133,11 +169,13 @@ require __DIR__.'/includes/header.php';?>
           <button type="button" class="pp-cam" data-bs-toggle="modal" data-bs-target="#photoModal" aria-label="<?= $hasPhoto?'Change photo':'Add a photo' ?>"><i class="bi bi-camera-fill"></i></button>
         </div>
         <h2><?=e($acc['name'])?></h2>
+        <?php if($acc['job_title']):?><div class="profile-job"><?=e($acc['job_title'])?></div><?php endif;?>
         <div class="profile-email"><i class="bi bi-envelope"></i> <?=e($acc['email'])?></div>
         <div class="d-flex justify-content-center gap-2 flex-wrap mt-2">
           <?=status_badge($acc['status'])?>
           <span class="pill pill-neutral"><i class="bi bi-calendar-heart" style="font-size:11px"></i> <?=$memberDays?> day<?=$memberDays===1?'':'s'?> with us</span>
         </div>
+        <button type="button" class="btn btn-sm btn-outline-primary mt-3" data-bs-toggle="modal" data-bs-target="#editProfileModal"><i class="bi bi-pencil-square"></i> Edit profile</button>
         <?php if(!$hasPhoto):?>
           <button type="button" class="pp-nudge" data-bs-toggle="modal" data-bs-target="#photoModal"><i class="bi bi-person-bounding-box"></i> Add a profile photo so your team can recognise you</button>
         <?php endif;?>
@@ -147,18 +185,24 @@ require __DIR__.'/includes/header.php';?>
             <div class="ps-tile"><span class="stat-icon <?=$cls?>"><i class="bi bi-<?=$ic?>"></i></span><strong><?=e((string)$val)?></strong><small><?=e($lbl)?></small></div>
           <?php endforeach;?>
         </div>
-
-        <ul class="profile-info">
-          <li><span class="pi-ic"><i class="bi bi-person"></i></span><div><small>Full name</small><strong><?=e($acc['name'])?></strong></div></li>
-          <li><span class="pi-ic"><i class="bi bi-envelope"></i></span><div><small>Email</small><strong><?=e($acc['email'])?></strong></div></li>
-          <li><span class="pi-ic"><i class="bi bi-calendar-check"></i></span><div><small>Member since</small><strong><?=e(fmt_date($acc['created_at']))?></strong></div></li>
-          <?php if(!empty($_SESSION['login_at'])):?><li><span class="pi-ic"><i class="bi bi-clock-history"></i></span><div><small>Signed in</small><strong><?=e(date('d M Y, h:i A',(int)$_SESSION['login_at']))?></strong></div></li><?php endif;?>
-        </ul>
       </div>
     </div>
   </div>
-  <div class="col-lg-7">
-    <div class="panel h-100">
+  <div class="col-lg-7 d-flex flex-column gap-4">
+    <div class="panel">
+      <div class="panel-head">
+        <div><h2 class="panel-title"><i class="bi bi-person-vcard"></i> Personal details</h2><div class="panel-sub">This is how you appear to your team.</div></div>
+        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#editProfileModal"><i class="bi bi-pencil-square"></i> Edit profile</button>
+      </div>
+      <div class="pd-grid">
+        <?php foreach([['person','Full name',$acc['name']],['envelope','Email (sign-in)',$acc['email']],['telephone','Phone',$acc['phone']],['briefcase','Job title',$acc['job_title']]] as [$ic,$lbl,$val]):?>
+          <div class="pd-item"><span class="pi-ic"><i class="bi bi-<?=$ic?>"></i></span><div><small><?=e($lbl)?></small>
+            <?php if($val!==null && $val!==''):?><strong><?=e($val)?></strong><?php else:?><button type="button" class="pd-add" data-bs-toggle="modal" data-bs-target="#editProfileModal"><i class="bi bi-plus-circle"></i> Add <?=e(strtolower($lbl))?></button><?php endif;?>
+          </div></div>
+        <?php endforeach;?>
+      </div>
+    </div>
+    <div class="panel flex-fill">
       <div class="panel-head"><div><h2 class="panel-title"><i class="bi bi-shield-lock"></i> Security</h2><div class="panel-sub">Keep your account safe with a strong, unique password.</div></div></div>
       <div class="security-row">
         <span class="stat-icon ic-indigo"><i class="bi bi-key-fill"></i></span>
@@ -169,6 +213,59 @@ require __DIR__.'/includes/header.php';?>
     </div>
   </div>
 </div>
+
+<?php $pv=fn(string $k,$def)=>array_key_exists($k,$GLOBALS['__old']??[])?(string)$GLOBALS['__old'][$k]:(string)$def; ?>
+<!-- Edit profile pop-up -->
+<div class="modal fade logout-modal" id="editProfileModal" tabindex="-1" aria-labelledby="editProfileTitle" aria-hidden="true" <?= ($profileError||isset($_GET['edit']))?'data-auto-show':'' ?>>
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="lo-head pw-head">
+        <span class="blob b1"></span><span class="blob b2"></span>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        <div class="pw-head-text"><h2 id="editProfileTitle">Edit Profile</h2><p>Keep your details up to date for your team.</p></div>
+        <div class="lo-avatar co-icon pw-icon"><span><i class="bi bi-person-vcard-fill"></i></span></div>
+      </div>
+      <div class="modal-body text-start pw-body">
+        <?php if($profileError):?><div class="alert alert-danger mb-3" role="alert"><i class="bi bi-x-octagon-fill"></i><span><?=e($profileError)?></span></div><?php endif;?>
+        <form method="post" autocomplete="off" data-profile-form data-original-email="<?=e($acc['email'])?>">
+          <input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="update_profile">
+          <label class="form-label" for="pfName">Full name <span class="req">*</span></label>
+          <div class="input-icon mb-3"><i class="bi bi-person"></i><input id="pfName" name="name" class="form-control" maxlength="120" required value="<?=e($pv('name',$acc['name']))?>"></div>
+
+          <label class="form-label" for="pfEmail">Email <span class="req">*</span> <span class="fw-normal muted">— you sign in with this</span></label>
+          <div class="input-icon mb-3"><i class="bi bi-envelope"></i><input id="pfEmail" name="email" type="email" class="form-control" required value="<?=e($pv('email',$acc['email']))?>"></div>
+
+          <div class="pf-confirm mb-3" data-pf-confirm hidden>
+            <div class="pf-confirm-note"><i class="bi bi-shield-lock-fill"></i> You're changing your sign-in email. Please confirm with your current password.</div>
+            <div class="input-icon pw-field"><i class="bi bi-lock"></i><input name="current_password" type="password" class="form-control" placeholder="Current password" autocomplete="current-password"><button type="button" class="pw-toggle" data-pw-toggle aria-label="Show password" title="Show password"><i class="bi bi-eye"></i></button></div>
+          </div>
+
+          <div class="row g-2 mb-4">
+            <div class="col-sm-6"><label class="form-label" for="pfPhone">Phone <span class="fw-normal muted">(optional)</span></label>
+              <div class="input-icon"><i class="bi bi-telephone"></i><input id="pfPhone" name="phone" type="tel" class="form-control" maxlength="25" placeholder="+91 98765 43210" value="<?=e($pv('phone',$acc['phone']))?>"></div></div>
+            <div class="col-sm-6"><label class="form-label" for="pfJob">Job title <span class="fw-normal muted">(optional)</span></label>
+              <div class="input-icon"><i class="bi bi-briefcase"></i><input id="pfJob" name="job_title" class="form-control" maxlength="80" placeholder="e.g. Sales Executive" value="<?=e($pv('job_title',$acc['job_title']))?>"></div></div>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-light flex-fill" data-bs-dismiss="modal">Cancel</button>
+            <button class="btn btn-primary flex-fill"><i class="bi bi-check-lg"></i> Save changes</button>
+          </div>
+        </form>
+      </div>
+      <div class="lo-foot"><i class="bi bi-info-circle-fill"></i> Your role and status can only be changed by a Super Admin</div>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const form = document.querySelector('[data-profile-form]'); if (!form) return;
+  const email = form.elements['email'], box = form.querySelector('[data-pf-confirm]'), pw = form.elements['current_password'];
+  const original = (form.dataset.originalEmail || '').toLowerCase();
+  const sync = () => { const changed = email.value.trim().toLowerCase() !== original; box.hidden = !changed; pw.required = changed; if (!changed) pw.value = ''; };
+  email.addEventListener('input', sync); sync();
+  document.getElementById('editProfileModal').addEventListener('shown.bs.modal', () => form.elements['name'].focus());
+})();
+</script>
 
 <!-- Profile photo pop-up: choose → crop & adjust → save -->
 <link href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css" rel="stylesheet">
@@ -244,7 +341,7 @@ require __DIR__.'/includes/header.php';?>
           </div>
         </form>
         <?php if($hasPhoto):?>
-          <form method="post" class="text-center mt-3" data-ph-remove onsubmit="return confirm('Remove your profile photo?')">
+          <form method="post" class="text-center mt-3" data-ph-remove data-confirm="Your initials will be shown instead. You can add a new photo any time." data-confirm-title="Remove your profile photo?" data-confirm-ok="Remove photo" data-confirm-tone="danger" data-confirm-icon="person-x-fill">
             <input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="remove_photo">
             <button class="btn btn-link btn-sm text-danger text-decoration-none fw-semibold"><i class="bi bi-trash3"></i> Remove current photo</button>
           </form>
@@ -388,7 +485,7 @@ require __DIR__.'/includes/header.php';?>
 
 <!-- Change password pop-up: step 1 verify → step 2 new password → step 3 done -->
 <div class="modal fade logout-modal" id="changePwModal" tabindex="-1" aria-labelledby="changePwTitle" aria-hidden="true"
-     data-start-step="<?= $pwStep ?: 1 ?>" <?= $pwStep?'data-auto-show':'' ?>>
+     data-start-step="<?= $pwStep ?: 1 ?>" <?= ($pwStep||isset($_GET['password']))?'data-auto-show':'' ?>>
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <div class="lo-head pw-head">

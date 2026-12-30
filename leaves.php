@@ -18,6 +18,7 @@ $q=$pdo->prepare("SELECT * FROM leave_requests WHERE user_id=? ORDER BY created_
           <div class="col-6"><label class="form-label">From</label><input type="date" name="start_date" class="form-control" min="<?=date('Y-m-d')?>" required></div>
           <div class="col-6"><label class="form-label">To</label><input type="date" name="end_date" class="form-control" min="<?=date('Y-m-d')?>" required></div>
         </div>
+        <div class="leave-summary" data-leave-summary hidden></div>
         <label class="form-label">Reason</label>
         <textarea name="reason" class="form-control mb-4" rows="4" placeholder="Briefly describe the reason for your leave" required></textarea>
         <button class="btn btn-primary w-100"><i class="bi bi-send-fill"></i> Submit request</button>
@@ -27,12 +28,13 @@ $q=$pdo->prepare("SELECT * FROM leave_requests WHERE user_id=? ORDER BY created_
   <div class="col-lg-8">
     <div class="panel">
       <div class="panel-head"><h2 class="panel-title"><i class="bi bi-clock-history"></i> Request history</h2></div>
+      <?= list_tools('Search your requests…',[['all','All'],['pending','Pending'],['approved','Approved'],['rejected','Rejected']]) ?>
       <div class="table-responsive">
         <table class="table">
           <thead><tr><th>Dates</th><th>Reason</th><th>Status</th><th>Admin response</th></tr></thead>
           <tbody>
           <?php foreach($rows as $r): $days=(int)((strtotime($r['end_date'])-strtotime($r['start_date']))/86400)+1; ?>
-            <tr>
+            <tr data-status="<?=e($r['status'])?>">
               <td class="text-nowrap"><strong><?=e(fmt_date($r['start_date']))?></strong><div class="small muted">to <?=e(fmt_date($r['end_date']))?> · <?=$days?> day<?=$days===1?'':'s'?></div></td>
               <td><div class="text-clamp" title="<?=e($r['reason'])?>"><?=e($r['reason'])?></div></td>
               <td><?=status_badge($r['status'])?></td>

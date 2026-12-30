@@ -10,7 +10,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
  } else $error='Invalid login details or inactive account.';
 }
 ?><!doctype html>
-<html lang="en">
+<html lang="en" data-theme="<?= current_theme() ?>" data-bs-theme="<?= current_theme() ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -18,12 +18,15 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 <link href="<?= asset('css/app.css') ?>" rel="stylesheet">
+<?= theme_head() ?>
 </head>
 <body class="login-page">
+  <?= theme_toggle('login-theme-toggle') ?>
   <section class="login-art">
     <div class="brand"><span class="brand-mark">A</span><span>ANVAYO<small style="color:rgba(255,255,255,.75)">Workforce Suite</small></span></div>
     <div>
-      <h2>Your team's attendance, leave and tasks — in one calm place.</h2>
+      <span class="login-eyebrow">Workforce suite</span>
+      <h2>Your team's attendance, leave and tasks — <span class="hl">in one calm place.</span></h2>
       <p>Check in with a click, plan time off and keep work moving without the spreadsheets.</p>
       <div class="feature-list">
         <div><i class="bi bi-fingerprint"></i> One-click daily check-in &amp; check-out</div>
@@ -37,7 +40,8 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
   <section class="login-form-wrap">
     <div class="login-card">
       <div class="brand d-lg-none"><span class="brand-mark">A</span><span>ANVAYO</span></div>
-      <h1>Welcome back</h1>
+      <span class="login-eyebrow">Secure sign in</span>
+      <h1>Welcome <span class="hl">back</span></h1>
       <p class="muted mb-4">Sign in to continue to your workspace.</p>
       <?php if($error):?><div class="alert alert-danger"><i class="bi bi-x-octagon-fill"></i><?=e($error)?></div><?php endif;?>
       <form method="post" data-login-form>

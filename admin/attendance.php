@@ -226,7 +226,7 @@ require __DIR__.'/../includes/header.php';?>
       <?php if($monthHolidays):?>
         <div class="d-flex flex-wrap gap-2">
         <?php foreach($monthHolidays as $h):?>
-          <form method="post" class="holiday-chip" onsubmit="return confirm('Remove this holiday?')">
+          <form method="post" class="holiday-chip" data-confirm="<?=e($h['name'])?> on <?=e(fmt_date($h['holiday_date']))?> will count as a normal working day again." data-confirm-title="Remove this holiday?" data-confirm-ok="Remove holiday" data-confirm-tone="danger" data-confirm-icon="calendar-x-fill">
             <input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="delete_holiday"><input type="hidden" name="holiday_id" value="<?=$h['id']?>">
             <span><strong><?=e(date('d M',strtotime($h['holiday_date'])))?></strong> <?=e($h['name'])?></span>
             <button class="btn-close" aria-label="Remove"></button>

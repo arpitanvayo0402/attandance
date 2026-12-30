@@ -162,7 +162,7 @@ require __DIR__.'/../includes/header.php';?>
           <?php foreach([['present','Present','#10b981'],['half_day','Half day','#f59e0b'],['on_leave','Leave','#0ea5e9'],['absent','Absent','#ef4444']] as [$k,$lbl,$col]): if(!$ms[$k]) continue; ?>
             <span style="width:<?=round($ms[$k]/$tot*100,2)?>%;background:<?=$col?>" title="<?=e($lbl)?>: <?=$ms[$k]?>"></span>
           <?php endforeach;?>
-          <?php if(!($ms['present']+$ms['half_day']+$ms['absent']+$ms['on_leave'])):?><span style="width:100%;background:#e7eaf3"></span><?php endif;?>
+          <?php if(!($ms['present']+$ms['half_day']+$ms['absent']+$ms['on_leave'])):?><span style="width:100%;background:var(--track)"></span><?php endif;?>
         </div>
         <div class="ed-legend">
           <span><i style="background:#10b981"></i>Present <b><?=$ms['present']?></b></span>

@@ -13,12 +13,13 @@ require __DIR__.'/../includes/header.php';?>
 </div>
 
 <div class="panel">
+  <?= list_tools('Search by employee, email or reason…',[['all','All'],['pending','Pending'],['approved','Approved'],['rejected','Rejected']],'pending') ?>
   <div class="table-responsive">
     <table class="table">
       <thead><tr><th>Employee</th><th>Dates</th><th>Reason</th><th>Status</th><th style="min-width:240px">Decision</th></tr></thead>
       <tbody>
       <?php foreach($rows as $r): $days=(int)((strtotime($r['end_date'])-strtotime($r['start_date']))/86400)+1; ?>
-        <tr>
+        <tr data-status="<?=e($r['status'])?>">
           <td><div class="cell-user"><?=avatar($r['name'],'',$r['avatar_path'])?><div><strong><?=e($r['name'])?></strong><small><?=e($r['email'])?></small></div></div></td>
           <td class="text-nowrap"><strong><?=e(fmt_date($r['start_date']))?></strong><div class="small muted">to <?=e(fmt_date($r['end_date']))?> · <?=$days?> day<?=$days===1?'':'s'?></div></td>
           <td><div class="text-clamp" title="<?=e($r['reason'])?>"><?=e($r['reason'])?></div></td>

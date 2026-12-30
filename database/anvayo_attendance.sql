@@ -92,3 +92,7 @@ INSERT IGNORE INTO settings(setting_key,setting_value) VALUES ('half_day_cutoff'
 
 -- Profile photos (see database/migrations/002_profile_photo.sql)
 ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_path VARCHAR(255) NULL AFTER email;
+
+-- Profile details (see database/migrations/003_profile_details.sql)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(30) NULL AFTER email;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS job_title VARCHAR(80) NULL AFTER phone;

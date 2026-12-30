@@ -75,12 +75,13 @@ require __DIR__.'/../includes/header.php';?>
   <div class="col-lg-8">
     <div class="panel">
       <div class="panel-head"><h2 class="panel-title"><i class="bi bi-person-lines-fill"></i> Team directory</h2></div>
+      <?= list_tools('Search by name or email…',[['all','All'],['active','Active'],['inactive','Inactive']]) ?>
       <div class="table-responsive">
         <table class="table">
           <thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Joined</th><th class="text-end">Action</th></tr></thead>
           <tbody>
           <?php foreach($rows as $r):?>
-            <tr>
+            <tr data-status="<?=e($r['status'])?>">
               <td><div class="cell-user"><?=avatar($r['name'],'',$r['avatar_path'])?><strong class="<?= $r['status']==='inactive'?'muted':'' ?>"><?=e($r['name'])?></strong></div></td>
               <td class="muted"><?=e($r['email'])?></td>
               <td><?=status_badge($r['status'])?></td>

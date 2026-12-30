@@ -110,12 +110,13 @@ function status_badge(?string $status): string {
     $s = (string)$status;
     return '<span class="pill pill-'.($map[$s] ?? 'neutral').'">'.e(ucwords(str_replace('_', ' ', $s))).'</span>';
 }
-function nav_link(string $href, string $icon, string $label): string {
+function nav_link(string $href, string $icon, string $label, int $badge = 0): string {
     $path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '';
     $active = $href === '/anvayo/'
         ? ($path === '/anvayo/' || str_ends_with($path, '/dashboard.php'))
         : $path === $href;
-    return '<a class="nav-item'.($active ? ' active' : '').'" href="'.e($href).'"><i class="bi bi-'.e($icon).'"></i><span>'.e($label).'</span></a>';
+    return '<a class="nav-item'.($active ? ' active' : '').'" href="'.e($href).'"><i class="bi bi-'.e($icon).'"></i><span>'.e($label).'</span>'
+        .($badge > 0 ? '<span class="nav-badge" title="'.$badge.' need attention">'.($badge > 99 ? '99+' : $badge).'</span>' : '').'</a>';
 }
 function greeting(): string { $h = (int)date('G'); return $h < 12 ? 'Good morning' : ($h < 17 ? 'Good afternoon' : 'Good evening'); }
 
@@ -138,4 +139,38 @@ function old(string $key): string { return (string)($GLOBALS['__old'][$key] ?? '
 function asset(string $path): string {
     $file = __DIR__ . '/../assets/' . $path;
     return '/anvayo/assets/' . $path . '?v=' . (is_file($file) ? filemtime($file) : '1');
+}
+
+/* ---------- Light / dark theme ---------- */
+/** The visitor's chosen theme (stored in a cookie by the toggle). Light is the default. */
+function current_theme(): string {
+    $t = $_COOKIE['anvayo_theme'] ?? 'light';
+    return in_array($t, ['light', 'dark'], true) ? $t : 'light';
+}
+/** <link> tags for both theme layers + the matching browser colour. */
+function theme_head(): string {
+    return '<link href="'.asset('css/theme-light.css').'" rel="stylesheet">'."\n"
+         . '<link href="'.asset('css/theme-dark.css').'" rel="stylesheet">'."\n"
+         . '<meta name="theme-color" content="'.(current_theme() === 'dark' ? '#0c0614' : '#f8f5fe').'">'."\n"
+         . '<script src="'.asset('js/theme.js').'"></script>';
+}
+/** The sun/moon switch. */
+function theme_toggle(string $extra = ''): string {
+    return '<button type="button" class="theme-toggle '.e($extra).'" data-theme-toggle aria-label="Switch between light and dark theme" title="Switch theme">'
+         . '<span class="tt-track"><i class="bi bi-sun-fill tt-sun"></i><i class="bi bi-moon-stars-fill tt-moon"></i><span class="tt-knob"></span></span></button>';
+}
+
+/**
+ * Search box + filter chips for a list. Rows of the table in the same .panel need data-status="…"
+ * (and optionally data-flags="overdue …"). Filtering happens instantly in the browser.
+ */
+function list_tools(string $placeholder, array $chips, string $start = 'all'): string {
+    $h = '<div class="list-tools" data-list-tools data-start="'.e($start).'">'
+       . '<div class="input-icon lt-search"><i class="bi bi-search"></i>'
+       . '<input type="search" class="form-control" placeholder="'.e($placeholder).'" aria-label="'.e($placeholder).'" data-lt-search>'
+       . '</div><div class="lt-chips" role="group" aria-label="Filter">';
+    foreach ($chips as [$value, $label]) {
+        $h .= '<button type="button" class="lt-chip" data-lt-filter="'.e($value).'">'.e($label).' <span data-lt-count>0</span></button>';
+    }
+    return $h . '</div><div class="lt-result" data-lt-result aria-live="polite"></div></div>';
 }
